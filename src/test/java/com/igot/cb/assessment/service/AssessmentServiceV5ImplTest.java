@@ -2446,9 +2446,9 @@ class AssessmentServiceV5ImplTest {
     }
 
     @Test
-    void testSubmitAssessmentAsync_MandatoryContextCategoryFailed_StillUpdatesContentProgressAndPushesEvent() throws Exception {
-        // Content progress (and the Kafka event) is recorded on every attempt, pass or fail - a
-        // failed mandatory-pass attempt no longer short-circuits before either happens.
+    void testSubmitAssessmentAsync_MandatoryContextCategoryFailed_SkipsContentProgressAndEvent() throws Exception {
+        // A failed attempt in a mandatory-pass context category must not record progress or raise
+        // the submit event; only the score is still persisted to the DB.
         Map<String, Object> hierarchy = buildSubmitHierarchy("default", "Course Assessment",
                 "Final Milestone Assessment");
         stubSubmitFlow(hierarchy,
@@ -2460,12 +2460,12 @@ class AssessmentServiceV5ImplTest {
         assertEquals(Constants.SUCCESS, response.getParams().getStatus());
         assertEquals(Boolean.FALSE, response.getResult().get(Constants.PASS));
         verify(assessmentRepository).updateUserAssesmentDataToDB(any(), any(), any(), any(), any(), any(), any());
-        verify(assessUtilServ).updateContentProgressForContext(any(), any(), any(), any(), any());
-        verify(producer).push(eq("submit-topic"), any());
+        verify(assessUtilServ, never()).updateContentProgressForContext(any(), any(), any(), any(), any());
+        verify(producer, never()).push(eq("submit-topic"), any());
     }
 
     @Test
-    void testSubmitAssessmentAsync_MandatoryCourseCategoryFailed_StillUpdatesContentProgressAndPushesEvent() throws Exception {
+    void testSubmitAssessmentAsync_MandatoryCourseCategoryFailed_SkipsContentProgressAndEvent() throws Exception {
         Map<String, Object> hierarchy = buildSubmitHierarchy("default", "Course Assessment", null);
         stubSubmitFlow(hierarchy,
                 List.of(existingAttempt(Instant.now().minusSeconds(60), STORED_QUESTION_SET)),
@@ -2476,8 +2476,8 @@ class AssessmentServiceV5ImplTest {
         SBApiResponse response = service.submitAssessmentAsync(buildSubmitRequest(), "token", false);
 
         assertEquals(Constants.SUCCESS, response.getParams().getStatus());
-        verify(assessUtilServ).updateContentProgressForContext(any(), any(), any(), any(), any());
-        verify(producer).push(eq("submit-topic"), any());
+        verify(assessUtilServ, never()).updateContentProgressForContext(any(), any(), any(), any(), any());
+        verify(producer, never()).push(eq("submit-topic"), any());
     }
 
     @Test
