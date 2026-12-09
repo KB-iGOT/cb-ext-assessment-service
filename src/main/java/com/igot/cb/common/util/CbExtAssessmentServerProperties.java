@@ -1092,6 +1092,9 @@ public class CbExtAssessmentServerProperties {
     @Value("${progress.api.update.fail.completion.percentage}")
     private int progressUpdateFailCompletionPercentage;
 
+    @Value("${fail.as.incomplete.categories:Comprehensive Assessment}")
+    private String failAsIncompleteCategories;
+
     public String getStateLearningInsightsRedisKeyMapping() {
         return stateLearningInsightsRedisKeyMapping;
     }
@@ -3650,4 +3653,7 @@ public class CbExtAssessmentServerProperties {
         this.shuffleAllowedQTypes = shuffleAllowedQTypes;
     }
 
+    public List<String> getFailAsIncompleteCategories() {
+        return Arrays.asList(failAsIncompleteCategories.split(",", -1));
+    }
 }

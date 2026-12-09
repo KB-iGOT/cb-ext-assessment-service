@@ -2364,7 +2364,7 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 				contentUpdateResponse.put(Constants.PASS_PERCENTAGE, result.get(Constants.PASS_PERCENTAGE));
 			}
 		}
-		markFailAsIncompleteForComprehensive(contentUpdateResponse, courseCategory);
+		markFailAsIncompleteForComprehensive(contentUpdateResponse, courseCategory, contextCategory);
 		logger.info("Routing content progress update for userId: {}, contextCategory: {}, pass: {}",
 				userId, contextCategory, MapUtils.isEmpty(result) ? null : result.get(Constants.PASS));
 		if (StringUtils.isNotBlank(contextCategory)
@@ -2646,9 +2646,25 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 				buildSubmitEvent(context.submitRequest(), context.primaryCategory(), context.result()));
 	}
 
-	private void markFailAsIncompleteForComprehensive(SBApiResponse contentUpdateResponse, String courseCategory) {
-		if (Boolean.FALSE.equals(contentUpdateResponse.getResult().get(Constants.PASS))
-				&& Constants.COURSE_CATEGORY_COMPREHENSIVE_ASSESSMENT_PROGRAM.equalsIgnoreCase(courseCategory)) {
+	/**
+	 * Flags the content update response as incomplete-on-fail when the user has failed the assessment
+	 * and either the course or context category is listed in the configurable
+	 * {@code fail.as.incomplete.categories} property.
+	 */
+	private void markFailAsIncompleteForComprehensive(SBApiResponse contentUpdateResponse, String courseCategory,
+													  String contextCategory) {
+		if (!Boolean.FALSE.equals(contentUpdateResponse.getResult().get(Constants.PASS))) {
+			return;
+		}
+		List<String> failAsIncompleteCategories = serverProperties.getFailAsIncompleteCategories();
+		if (CollectionUtils.isEmpty(failAsIncompleteCategories)) {
+			return;
+		}
+		boolean courseCategoryMatches = StringUtils.isNotBlank(courseCategory)
+				&& failAsIncompleteCategories.stream().anyMatch(category -> category.equalsIgnoreCase(courseCategory));
+		boolean contextCategoryMatches = StringUtils.isNotBlank(contextCategory)
+				&& failAsIncompleteCategories.stream().anyMatch(category -> category.equalsIgnoreCase(contextCategory));
+		if (courseCategoryMatches || contextCategoryMatches) {
 			contentUpdateResponse.put(Constants.IS_INCOMPLETE_ON_FAIL, true);
 		}
 	}
