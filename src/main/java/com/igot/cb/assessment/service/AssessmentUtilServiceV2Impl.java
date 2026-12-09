@@ -2623,4 +2623,25 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 		sectionLevelResult.put(Constants.OVERALL_RESULT, result);
 		return sectionLevelResult;
 	}
+
+	@Override
+	public void handleSubmitProgressAndEvent(boolean updateContentProgress,
+											 SubmitProgressContext context) throws JsonProcessingException {
+		if (!proceedWithContentUpdate(context.contextCategory(), context.courseCategory(),
+				Boolean.TRUE.equals(context.result().get(Constants.PASS)))) {
+			logger.info("Skipping content progress update and submit event for userId: {} - mandatory "
+							+ "pass criteria not met for contextCategory: {}, courseCategory: {}",
+					context.userId(), context.contextCategory(), context.courseCategory());
+			return;
+		}
+		if (updateContentProgress) {
+			updateContentProgressForContext(context.contextCategory(), context.userAuthToken(),
+					context.submitRequest(), context.userId(), context.result());
+		} else {
+			logger.info("Content progress update not applicable for userId: {} on this async submission path",
+					context.userId());
+		}
+		kafkaProducer.push(serverProperties.getAssessmentSubmitTopic(),
+				buildSubmitEvent(context.submitRequest(), context.primaryCategory(), context.result()));
+	}
 }

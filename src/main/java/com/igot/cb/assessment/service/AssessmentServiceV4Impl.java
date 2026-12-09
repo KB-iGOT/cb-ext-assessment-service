@@ -834,24 +834,10 @@ public class AssessmentServiceV4Impl implements AssessmentServiceV4 {
                         eventContext.userId());
                 return;
             }
-            // Mandatory-pass context/course categories record progress and raise the submit event
-            // only when the attempt passed; every other category proceeds pass or fail.
-            if (assessUtilServ.proceedWithContentUpdate(contextCategory, eventContext.courseCategory(),
-                    Boolean.TRUE.equals(result.get(Constants.PASS)))) {
-                if (eventContext.shouldUpdateContentProgress()) {
-                    assessUtilServ.updateContentProgressForContext(contextCategory, eventContext.userAuthToken(),
-                            eventContext.submitRequest(), eventContext.userId(), result);
-                } else {
-                    logger.info("Content progress update not applicable for userId: {} on this async submission path",
-                            eventContext.userId());
-                }
-                kafkaProducer.push(serverProperties.getAssessmentSubmitTopic(),
-                        assessUtilServ.buildSubmitEvent(submitRequest, eventContext.primaryCategory(), result));
-            } else {
-                logger.info("Skipping content progress update and submit event for userId: {} - mandatory "
-                                + "pass criteria not met for contextCategory: {}, courseCategory: {}",
-                        eventContext.userId(), contextCategory, eventContext.courseCategory());
-            }
+            assessUtilServ.handleSubmitProgressAndEvent(eventContext.shouldUpdateContentProgress(),
+                    new AssessmentUtilServiceV2.SubmitProgressContext(contextCategory,
+                            eventContext.courseCategory(), eventContext.primaryCategory(),
+                            eventContext.userAuthToken(), eventContext.userId(), submitRequest, result));
             // KPIs 2.3 / 2.5: ASSESSMENT_PASSED, plus ASSESSMENT_HIGH_SCORE when score >= threshold
             karmaPointsEventPublisher.publishAssessmentKarmaEventsIfEligible(submitRequest, result,
                     eventContext.primaryCategory(), eventContext.courseCategory());

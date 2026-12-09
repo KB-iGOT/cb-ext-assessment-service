@@ -113,6 +113,11 @@ class AssessmentServiceV4ImplTest {
             throw new RuntimeException(e);
         }
         lenient().doAnswer(inv -> { realUtil.updateContentProgressForContext(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3), inv.getArgument(4)); return null; }).when(assessUtilServ).updateContentProgressForContext(any(), any(), any(), any(), any());
+        try {
+            lenient().doAnswer(inv -> { realUtil.handleSubmitProgressAndEvent(inv.getArgument(0), inv.getArgument(1)); return null; }).when(assessUtilServ).handleSubmitProgressAndEvent(anyBoolean(), any());
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
         lenient().when(assessUtilServ.calculateRetakeAttemptsConsumed(any(), any(), any(), anyInt(), any(), any(), any()))
                 .thenAnswer(inv -> realUtil.calculateRetakeAttemptsConsumed(inv.getArgument(0), inv.getArgument(1),
                         inv.getArgument(2), inv.getArgument(3), inv.getArgument(4), inv.getArgument(5), inv.getArgument(6)));
