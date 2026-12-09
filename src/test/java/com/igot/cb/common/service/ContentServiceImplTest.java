@@ -427,7 +427,7 @@ class ContentServiceImplTest {
     }
 
     @Test
-    void testUpdateContentProgress_FailedAttempt_UsesConfiguredFailStatusAndPercentage() {
+    void testUpdateContentProgress_FailedAttemptFlagged_UsesConfiguredFailStatusAndPercentage() {
         when(serverConfig.getProgressUpdateFailStatus()).thenReturn(1);
         when(serverConfig.getProgressUpdateFailCompletionPercentage()).thenReturn(0);
         when(outboundRequestHandlerService.fetchResultUsingPatch(anyString(), any(), any()))
@@ -435,6 +435,7 @@ class ContentServiceImplTest {
 
         SBApiResponse outgoing = new SBApiResponse();
         outgoing.put(Constants.PASS, false);
+        outgoing.put(Constants.IS_INCOMPLETE_ON_FAIL, true);
 
         contentService.updateContentProgress("token", progressRequestBody(), "user1", outgoing);
 
@@ -516,7 +517,7 @@ class ContentServiceImplTest {
 
     @SuppressWarnings("unchecked")
     @Test
-    void testUpdatePreEnrolledAssessment_FailedAttempt_UsesConfiguredFailValuesAndAttachesAdditionalProperties() {
+    void testUpdatePreEnrolledAssessment_FailedAttemptFlagged_UsesConfiguredFailValuesAndAttachesAdditionalProperties() {
         when(serverConfig.getExtCourseServiceHost()).thenReturn("http://ext");
         when(serverConfig.getContentStateUpdate()).thenReturn("/state");
         when(serverConfig.getProgressUpdateFailStatus()).thenReturn(1);
@@ -526,6 +527,7 @@ class ContentServiceImplTest {
 
         SBApiResponse outgoing = new SBApiResponse();
         outgoing.put(Constants.PASS, false);
+        outgoing.put(Constants.IS_INCOMPLETE_ON_FAIL, true);
         outgoing.put(Constants.OVERALL_RESULT, 20.0);
         outgoing.put(Constants.PASS_PERCENTAGE, 50.0);
 
@@ -547,5 +549,22 @@ class ContentServiceImplTest {
         Map<String, Object> request = (Map<String, Object>) ((Map<String, Object>) capturedRequestWrapper).get(Constants.REQUEST);
         List<Map<String, Object>> contents = (List<Map<String, Object>>) request.get("contents");
         return contents.get(0);
+    }
+
+    @Test
+    void testUpdateContentProgress_FailedAttemptNotFlagged_UsesCompletedStatusAndPercentage() {
+        when(outboundRequestHandlerService.fetchResultUsingPatch(anyString(), any(), any()))
+                .thenReturn(Map.of("responseCode", "OK"));
+
+        SBApiResponse outgoing = new SBApiResponse();
+        outgoing.put(Constants.PASS, false);
+
+        contentService.updateContentProgress("token", progressRequestBody(), "user1", outgoing);
+
+        ArgumentCaptor<Object> requestCaptor = ArgumentCaptor.forClass(Object.class);
+        verify(outboundRequestHandlerService).fetchResultUsingPatch(anyString(), requestCaptor.capture(), any());
+        Map<String, Object> contentEntry = firstContentEntry(requestCaptor.getValue());
+        assertEquals(2, contentEntry.get(Constants.STATUS));
+        assertEquals(100, contentEntry.get(Constants.COMPLETION_PERCENTAGE));
     }
 }

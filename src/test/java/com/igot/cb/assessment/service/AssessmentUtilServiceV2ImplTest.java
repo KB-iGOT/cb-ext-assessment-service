@@ -3729,4 +3729,44 @@ class AssessmentUtilServiceV2ImplTest {
         SBApiResponse forwarded = responseCaptor.getValue();
         assertNull(forwarded.getResult().get(Constants.PASS_PERCENTAGE));
     }
+
+    @Test
+    void testUpdateContentProgressForContext_ComprehensiveAssessmentFailed_FlagsIncompleteOnFail() {
+        Map<String, Object> result = new HashMap<>();
+        result.put(Constants.OVERALL_RESULT, 20.0);
+        result.put(Constants.PASS, false);
+
+        utilService.updateContentProgressForContext("courseAssessment", "token", new HashMap<>(), "user1", result,
+                Constants.COURSE_CATEGORY_COMPREHENSIVE_ASSESSMENT_PROGRAM);
+
+        ArgumentCaptor<SBApiResponse> responseCaptor = ArgumentCaptor.forClass(SBApiResponse.class);
+        verify(contentService).updateContentProgress(eq("token"), any(), eq("user1"), responseCaptor.capture());
+        assertEquals(true, responseCaptor.getValue().getResult().get(Constants.IS_INCOMPLETE_ON_FAIL));
+    }
+
+    @Test
+    void testUpdateContentProgressForContext_ComprehensiveAssessmentPassed_DoesNotFlagIncompleteOnFail() {
+        Map<String, Object> result = new HashMap<>();
+        result.put(Constants.OVERALL_RESULT, 85.0);
+        result.put(Constants.PASS, true);
+
+        utilService.updateContentProgressForContext("courseAssessment", "token", new HashMap<>(), "user1", result,
+                Constants.COURSE_CATEGORY_COMPREHENSIVE_ASSESSMENT_PROGRAM);
+
+        ArgumentCaptor<SBApiResponse> responseCaptor = ArgumentCaptor.forClass(SBApiResponse.class);
+        verify(contentService).updateContentProgress(eq("token"), any(), eq("user1"), responseCaptor.capture());
+        assertNull(responseCaptor.getValue().getResult().get(Constants.IS_INCOMPLETE_ON_FAIL));
+    }
+
+    @Test
+    void testUpdateContentProgressForContext_NonComprehensiveFailed_DoesNotFlagIncompleteOnFail() {
+        Map<String, Object> result = new HashMap<>();
+        result.put(Constants.PASS, false);
+
+        utilService.updateContentProgressForContext("courseAssessment", "token", new HashMap<>(), "user1", result, "");
+
+        ArgumentCaptor<SBApiResponse> responseCaptor = ArgumentCaptor.forClass(SBApiResponse.class);
+        verify(contentService).updateContentProgress(eq("token"), any(), eq("user1"), responseCaptor.capture());
+        assertNull(responseCaptor.getValue().getResult().get(Constants.IS_INCOMPLETE_ON_FAIL));
+    }
 }
