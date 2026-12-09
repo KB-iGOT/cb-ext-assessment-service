@@ -3672,7 +3672,7 @@ class AssessmentUtilServiceV2ImplTest {
         result.put(Constants.PASS, true);
         result.put(Constants.PASS_PERCENTAGE, 50);
 
-        utilService.updateContentProgressForContext("courseAssessment", "token", new HashMap<>(), "user1", result);
+        utilService.updateContentProgressForContext("courseAssessment", "token", new HashMap<>(), "user1", result, "");
 
         ArgumentCaptor<SBApiResponse> responseCaptor = ArgumentCaptor.forClass(SBApiResponse.class);
         verify(contentService).updateContentProgress(eq("token"), any(), eq("user1"), responseCaptor.capture());
@@ -3689,7 +3689,7 @@ class AssessmentUtilServiceV2ImplTest {
         result.put(Constants.OVERALL_RESULT, 20.0);
         result.put(Constants.PASS, false);
 
-        utilService.updateContentProgressForContext("courseAssessment", "token", new HashMap<>(), "user1", result);
+        utilService.updateContentProgressForContext("courseAssessment", "token", new HashMap<>(), "user1", result, "");
 
         ArgumentCaptor<SBApiResponse> responseCaptor = ArgumentCaptor.forClass(SBApiResponse.class);
         verify(contentService).updateContentProgress(eq("token"), any(), eq("user1"), responseCaptor.capture());
@@ -3700,7 +3700,7 @@ class AssessmentUtilServiceV2ImplTest {
     @Test
     void testUpdateContentProgressForContext_PreEnrolledContext_RoutesToUpdatePreEnrolledAssessment() {
         utilService.updateContentProgressForContext(Constants.PRE_ENROLLED_ASSESSMENT_KEY, "token", new HashMap<>(),
-                "user1", Map.of(Constants.OVERALL_RESULT, 50.0, Constants.PASS, true));
+                "user1", Map.of(Constants.OVERALL_RESULT, 50.0, Constants.PASS, true), "");
 
         verify(contentService).updatePreEnrolledAssessment(eq("token"), any(), eq("user1"), any());
         verify(contentService, never()).updateContentProgress(any(), any(), any(), any());
@@ -3709,7 +3709,7 @@ class AssessmentUtilServiceV2ImplTest {
     @Test
     void testUpdateContentProgressForContext_EmptyResult_DoesNotThrowAndForwardsNothing() {
         utilService.updateContentProgressForContext("courseAssessment", "token", new HashMap<>(), "user1",
-                Collections.emptyMap());
+                Collections.emptyMap(), "");
 
         ArgumentCaptor<SBApiResponse> responseCaptor = ArgumentCaptor.forClass(SBApiResponse.class);
         verify(contentService).updateContentProgress(eq("token"), any(), eq("user1"), responseCaptor.capture());
@@ -3722,7 +3722,7 @@ class AssessmentUtilServiceV2ImplTest {
         result.put(Constants.OVERALL_RESULT, 85.0);
         result.put(Constants.PASS, true);
 
-        utilService.updateContentProgressForContext("courseAssessment", "token", new HashMap<>(), "user1", result);
+        utilService.updateContentProgressForContext("courseAssessment", "token", new HashMap<>(), "user1", result, "");
 
         ArgumentCaptor<SBApiResponse> responseCaptor = ArgumentCaptor.forClass(SBApiResponse.class);
         verify(contentService).updateContentProgress(eq("token"), any(), eq("user1"), responseCaptor.capture());

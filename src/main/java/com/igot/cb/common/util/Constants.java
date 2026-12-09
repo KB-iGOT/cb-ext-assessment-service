@@ -1393,6 +1393,8 @@ public class Constants {
     public static final String METHOD_V5_SUBMIT_ASSESSMENT_ASYNC_V6 = "AssessmentServiceV5Impl.submitAssessmentAsyncV6";
     public static final String TABLE_USER_ASSESSMENT_FAILED_AUDIT = "user_assessment_failed_audit";
     public static final String CURRENT_SCORE = "currentScore";
+    public static final String COURSE_CATEGORY_COMPREHENSIVE_ASSESSMENT_PROGRAM = "Comprehensive Assessment Program";
+    public static final String IS_INCOMPLETE_ON_FAIL = "isIncompleteOnFail";
 
     private Constants() {
         throw new IllegalStateException("Utility class");

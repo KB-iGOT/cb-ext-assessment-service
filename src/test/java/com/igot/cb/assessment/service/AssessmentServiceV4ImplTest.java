@@ -112,7 +112,7 @@ class AssessmentServiceV4ImplTest {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
-        lenient().doAnswer(inv -> { realUtil.updateContentProgressForContext(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3), inv.getArgument(4)); return null; }).when(assessUtilServ).updateContentProgressForContext(any(), any(), any(), any(), any());
+        lenient().doAnswer(inv -> { realUtil.updateContentProgressForContext(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3), inv.getArgument(4), inv.getArgument(5)); return null; }).when(assessUtilServ).updateContentProgressForContext(any(), any(), any(), any(), any(), any());
         try {
             lenient().doAnswer(inv -> { realUtil.handleSubmitProgressAndEvent(inv.getArgument(0), inv.getArgument(1)); return null; }).when(assessUtilServ).handleSubmitProgressAndEvent(anyBoolean(), any());
         } catch (IOException e) {
