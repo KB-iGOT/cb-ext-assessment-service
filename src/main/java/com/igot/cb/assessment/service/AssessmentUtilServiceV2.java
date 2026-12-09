@@ -186,7 +186,7 @@ public interface AssessmentUtilServiceV2 {
 	/** Routes the progress update to the pre-enrolled endpoint or the standard content endpoint. */
 	void updateContentProgressForContext(String contextCategory, String userAuthToken,
 										 Map<String, Object> submitRequest, String userId,
-										 Map<String, Object> result);
+										 Map<String, Object> result, String courseCategory);
 
 	/**
 	 * Controls how a blocked retake is reported by {@link #calculateRetakeAttemptsConsumed}.
@@ -277,4 +277,23 @@ public interface AssessmentUtilServiceV2 {
 	 */
 	Map<String, Object> createResponseMapWithProperStructure(Map<String, Object> hierarchySection,
 			Map<String, Object> resultMap);
+
+	/**
+	 * Inputs for {@link #handleSubmitProgressAndEvent}, grouped into one value so the method stays
+	 * within the parameter limit.
+	 */
+	record SubmitProgressContext(String contextCategory, String courseCategory, String primaryCategory,
+								 String userAuthToken, String userId, Map<String, Object> submitRequest,
+								 Map<String, Object> result) {
+	}
+
+	/**
+	 * Records content progress and raises the assessment-submit Kafka event for a persisted
+	 * submission, gated by {@link #proceedWithContentUpdate}: mandatory-pass categories proceed only
+	 * when the attempt passed, every other category proceeds pass or fail. When the gate blocks, both
+	 * are skipped. When it allows, content progress is updated only if {@code updateContentProgress}
+	 * is true (the async recompute path passes false) and the submit event is always published.
+	 */
+	void handleSubmitProgressAndEvent(boolean updateContentProgress, SubmitProgressContext context)
+			throws JsonProcessingException;
 }

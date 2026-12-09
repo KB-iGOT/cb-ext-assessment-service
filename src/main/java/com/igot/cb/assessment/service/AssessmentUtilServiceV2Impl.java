@@ -2351,7 +2351,7 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 	@Override
 	public void updateContentProgressForContext(String contextCategory, String userAuthToken,
 												Map<String, Object> submitRequest, String userId,
-												Map<String, Object> result) {
+												Map<String, Object> result, String courseCategory) {
 		SBApiResponse contentUpdateResponse = new SBApiResponse();
 		if (MapUtils.isNotEmpty(result)) {
 			if (result.containsKey(Constants.OVERALL_RESULT)) {
@@ -2364,6 +2364,7 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 				contentUpdateResponse.put(Constants.PASS_PERCENTAGE, result.get(Constants.PASS_PERCENTAGE));
 			}
 		}
+		markFailAsIncompleteForComprehensive(contentUpdateResponse, courseCategory);
 		logger.info("Routing content progress update for userId: {}, contextCategory: {}, pass: {}",
 				userId, contextCategory, MapUtils.isEmpty(result) ? null : result.get(Constants.PASS));
 		if (StringUtils.isNotBlank(contextCategory)
@@ -2622,5 +2623,33 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 				result >= ((Integer) hierarchySection.get(Constants.MINIMUM_PASS_PERCENTAGE)));
 		sectionLevelResult.put(Constants.OVERALL_RESULT, result);
 		return sectionLevelResult;
+	}
+
+	@Override
+	public void handleSubmitProgressAndEvent(boolean updateContentProgress,
+											 SubmitProgressContext context) throws JsonProcessingException {
+		if (!proceedWithContentUpdate(context.contextCategory(), context.courseCategory(),
+				Boolean.TRUE.equals(context.result().get(Constants.PASS)))) {
+			logger.info("Skipping content progress update and submit event for userId: {} - mandatory "
+							+ "pass criteria not met for contextCategory: {}, courseCategory: {}",
+					context.userId(), context.contextCategory(), context.courseCategory());
+			return;
+		}
+		if (updateContentProgress) {
+			updateContentProgressForContext(context.contextCategory(), context.userAuthToken(),
+					context.submitRequest(), context.userId(), context.result(), context.courseCategory());
+		} else {
+			logger.info("Content progress update not applicable for userId: {} on this async submission path",
+					context.userId());
+		}
+		kafkaProducer.push(serverProperties.getAssessmentSubmitTopic(),
+				buildSubmitEvent(context.submitRequest(), context.primaryCategory(), context.result()));
+	}
+
+	private void markFailAsIncompleteForComprehensive(SBApiResponse contentUpdateResponse, String courseCategory) {
+		if (Boolean.FALSE.equals(contentUpdateResponse.getResult().get(Constants.PASS))
+				&& Constants.COURSE_CATEGORY_COMPREHENSIVE_ASSESSMENT_PROGRAM.equalsIgnoreCase(courseCategory)) {
+			contentUpdateResponse.put(Constants.IS_INCOMPLETE_ON_FAIL, true);
+		}
 	}
 }

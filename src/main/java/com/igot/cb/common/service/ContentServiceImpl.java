@@ -268,13 +268,13 @@ public class ContentServiceImpl implements ContentService{
     }
 
     /**
-     * Sets status/completionPercentage on the content-progress-update payload based on whether
-     * this attempt passed. Defaults to the pass-case values when the caller never populated PASS
-     * on outgoingResponse, matching the previous unconditional behaviour.
+     * Sets status/completionPercentage on the content-progress-update payload. A failed attempt is
+     * recorded as a fail (fail-status/percentage from config) only when the caller flags
+     * {@link Constants#IS_INCOMPLETE_ON_FAIL}; every other case is recorded as completed (2/100).
      */
     private void addStatusAndCompletionPercentage(Map<String, Object> reqObj, SBApiResponse outgoingResponse) {
         Object pass = outgoingResponse.getResult().get(Constants.PASS);
-        if (Boolean.FALSE.equals(pass)) {
+        if (Boolean.FALSE.equals(pass) && keepFailIncomplete(outgoingResponse)) {
             int failStatus = serverConfig.getProgressUpdateFailStatus();
             int failCompletionPercentage = serverConfig.getProgressUpdateFailCompletionPercentage();
             logger.info("Content progress for a failed attempt - status: {}, completionPercentage: {}",
@@ -306,5 +306,9 @@ public class ContentServiceImpl implements ContentService{
             logger.info("Attached additionalProperties for assessment {}: score {}, minimumPassPercentage {}",
                     assessmentId, overallResult, minimumPassPercentage);
         }
+    }
+
+    private boolean keepFailIncomplete(SBApiResponse outgoingResponse) {
+        return Boolean.TRUE.equals(outgoingResponse.getResult().get(Constants.IS_INCOMPLETE_ON_FAIL));
     }
 }

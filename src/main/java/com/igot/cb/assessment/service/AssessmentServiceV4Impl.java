@@ -834,17 +834,10 @@ public class AssessmentServiceV4Impl implements AssessmentServiceV4 {
                         eventContext.userId());
                 return;
             }
-            // Content progress is recorded on every attempt, pass or fail, so the score/status
-            // always reaches course-service.
-            if (eventContext.shouldUpdateContentProgress()) {
-                assessUtilServ.updateContentProgressForContext(contextCategory, eventContext.userAuthToken(),
-                        eventContext.submitRequest(), eventContext.userId(), result);
-            } else {
-                logger.info("Content progress update not applicable for userId: {} on this async submission path",
-                        eventContext.userId());
-            }
-            kafkaProducer.push(serverProperties.getAssessmentSubmitTopic(),
-                    assessUtilServ.buildSubmitEvent(submitRequest, eventContext.primaryCategory(), result));
+            assessUtilServ.handleSubmitProgressAndEvent(eventContext.shouldUpdateContentProgress(),
+                    new AssessmentUtilServiceV2.SubmitProgressContext(contextCategory,
+                            eventContext.courseCategory(), eventContext.primaryCategory(),
+                            eventContext.userAuthToken(), eventContext.userId(), submitRequest, result));
             // KPIs 2.3 / 2.5: ASSESSMENT_PASSED, plus ASSESSMENT_HIGH_SCORE when score >= threshold
             karmaPointsEventPublisher.publishAssessmentKarmaEventsIfEligible(submitRequest, result,
                     eventContext.primaryCategory(), eventContext.courseCategory());
