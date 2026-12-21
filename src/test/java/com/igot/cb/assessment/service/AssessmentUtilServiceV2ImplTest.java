@@ -968,6 +968,151 @@ class AssessmentUtilServiceV2ImplTest {
         assertEquals(1, result.get(Constants.CORRECT));
     }
 
+    /** Scores one FTB question whose correct answer is {@code correctAnswer} against {@code userAnswer}. */
+    private Map<String, Object> scoreFtbAnswer(String correctAnswer, String userAnswer) {
+        Map<String, Object> correctOption = new HashMap<>();
+        correctOption.put(Constants.ANSWER, true);
+        correctOption.put(Constants.VALUE, Map.of(Constants.BODY, correctAnswer));
+        Map<String, Object> question = new HashMap<>();
+        question.put(Constants.QUESTION_TYPE, Constants.FTB);
+        question.put(Constants.IDENTIFIER, "q1");
+        question.put(Constants.EDITOR_STATE, Map.of(Constants.OPTIONS, List.of(correctOption)));
+        Map<String, Object> questionMap = Map.of("q1", question);
+
+        Map<String, Object> userOption = new HashMap<>();
+        userOption.put(Constants.SELECTED_ANSWER, userAnswer);
+        Map<String, Object> userQuestion = new HashMap<>();
+        userQuestion.put(Constants.QUESTION_TYPE, Constants.FTB);
+        userQuestion.put(Constants.IDENTIFIER, "q1");
+        userQuestion.put(Constants.EDITOR_STATE, Map.of(Constants.OPTIONS, List.of(userOption)));
+
+        return utilService.validateQumlAssessment(List.of("q1"), List.of(userQuestion), questionMap);
+    }
+
+    @Test
+    void testValidateQumlAssessment_FTB_LowerCaseAnswerIsCorrect() {
+        Map<String, Object> result = scoreFtbAnswer("Claude", "claude");
+        assertEquals(1, result.get(Constants.CORRECT));
+        assertEquals(0, result.get(Constants.INCORRECT));
+    }
+
+    @Test
+    void testValidateQumlAssessment_FTB_UpperCaseAnswerIsCorrect() {
+        Map<String, Object> result = scoreFtbAnswer("Medium", "MEDIUM");
+        assertEquals(1, result.get(Constants.CORRECT));
+        assertEquals(0, result.get(Constants.INCORRECT));
+    }
+
+    @Test
+    void testValidateQumlAssessment_FTB_SurroundingSpacesAreTrimmed() {
+        Map<String, Object> result = scoreFtbAnswer("Medium", "   medium  ");
+        assertEquals(1, result.get(Constants.CORRECT));
+        assertEquals(0, result.get(Constants.INCORRECT));
+    }
+
+    @Test
+    void testValidateQumlAssessment_FTB_SpacesInCorrectAnswerAreTrimmed() {
+        Map<String, Object> result = scoreFtbAnswer("  Claude ", "claude");
+        assertEquals(1, result.get(Constants.CORRECT));
+        assertEquals(0, result.get(Constants.INCORRECT));
+    }
+
+    @Test
+    void testValidateQumlAssessment_FTB_DifferentWordIsStillIncorrect() {
+        Map<String, Object> result = scoreFtbAnswer("Claude", "Claud");
+        assertEquals(0, result.get(Constants.CORRECT));
+        assertEquals(1, result.get(Constants.INCORRECT));
+    }
+
+    @Test
+    void testValidateQumlAssessment_FTB_SpaceInsideWordIsStillIncorrect() {
+        Map<String, Object> result = scoreFtbAnswer("Claude", "Cl aude");
+        assertEquals(0, result.get(Constants.CORRECT));
+        assertEquals(1, result.get(Constants.INCORRECT));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void testValidateQumlAssessment_FTB_UserAnswerIsStoredAsSubmitted() {
+        Map<String, Object> result = scoreFtbAnswer("Claude", "  claude ");
+        List<Map<String, Object>> children = (List<Map<String, Object>>) result.get(Constants.CHILDREN);
+        Map<String, Object> editorState = (Map<String, Object>) children.get(0).get(Constants.EDITOR_STATE);
+        Map<String, Object> option = ((List<Map<String, Object>>) editorState.get(Constants.OPTIONS)).get(0);
+        assertEquals("  claude ", option.get(Constants.SELECTED_ANSWER));
+        assertEquals(Constants.CORRECT, children.get(0).get(Constants.RESULT));
+    }
+
+    @Test
+    void testValidateQumlAssessment_FTB_UpperCaseQuestionTypeIsStillNormalised() {
+        Map<String, Object> correctOption = new HashMap<>();
+        correctOption.put(Constants.ANSWER, true);
+        correctOption.put(Constants.VALUE, Map.of(Constants.BODY, "Claude"));
+        Map<String, Object> question = new HashMap<>();
+        question.put(Constants.QUESTION_TYPE, "FTB");
+        question.put(Constants.IDENTIFIER, "q1");
+        question.put(Constants.EDITOR_STATE, Map.of(Constants.OPTIONS, List.of(correctOption)));
+
+        Map<String, Object> userOption = new HashMap<>();
+        userOption.put(Constants.SELECTED_ANSWER, " claude ");
+        Map<String, Object> userQuestion = new HashMap<>();
+        userQuestion.put(Constants.QUESTION_TYPE, "FTB");
+        userQuestion.put(Constants.IDENTIFIER, "q1");
+        userQuestion.put(Constants.EDITOR_STATE, Map.of(Constants.OPTIONS, List.of(userOption)));
+
+        Map<String, Object> result = utilService.validateQumlAssessment(List.of("q1"), List.of(userQuestion),
+                Map.of("q1", question));
+        assertEquals(1, result.get(Constants.CORRECT));
+        assertEquals(0, result.get(Constants.INCORRECT));
+    }
+
+    @Test
+    void testValidateQumlAssessment_MCQ_AnswerIsNotCaseInsensitive() {
+        Map<String, Object> correctOption = new HashMap<>();
+        correctOption.put(Constants.ANSWER, true);
+        correctOption.put(Constants.VALUE, Map.of(Constants.VALUE, "A"));
+        Map<String, Object> question = new HashMap<>();
+        question.put(Constants.QUESTION_TYPE, Constants.MCQ_SCA);
+        question.put(Constants.IDENTIFIER, "q1");
+        question.put(Constants.EDITOR_STATE, Map.of(Constants.OPTIONS, List.of(correctOption)));
+
+        Map<String, Object> userOption = new HashMap<>();
+        userOption.put(Constants.SELECTED_ANSWER, true);
+        userOption.put(Constants.INDEX, "a");
+        Map<String, Object> userQuestion = new HashMap<>();
+        userQuestion.put(Constants.QUESTION_TYPE, Constants.MCQ_SCA);
+        userQuestion.put(Constants.IDENTIFIER, "q1");
+        userQuestion.put(Constants.EDITOR_STATE, Map.of(Constants.OPTIONS, List.of(userOption)));
+
+        Map<String, Object> result = utilService.validateQumlAssessment(List.of("q1"), List.of(userQuestion),
+                Map.of("q1", question));
+        assertEquals(0, result.get(Constants.CORRECT));
+        assertEquals(1, result.get(Constants.INCORRECT));
+    }
+
+    @Test
+    void testValidateQumlAssessment_MTF_AnswerIsNotTrimmed() {
+        Map<String, Object> correctOption = new HashMap<>();
+        correctOption.put(Constants.VALUE, Map.of(Constants.VALUE, "0"));
+        correctOption.put(Constants.ANSWER, "Delhi");
+        Map<String, Object> question = new HashMap<>();
+        question.put(Constants.QUESTION_TYPE, Constants.MTF);
+        question.put(Constants.IDENTIFIER, "q1");
+        question.put(Constants.EDITOR_STATE, Map.of(Constants.OPTIONS, List.of(correctOption)));
+
+        Map<String, Object> userOption = new HashMap<>();
+        userOption.put(Constants.INDEX, "0 ");
+        userOption.put(Constants.SELECTED_ANSWER, "delhi");
+        Map<String, Object> userQuestion = new HashMap<>();
+        userQuestion.put(Constants.QUESTION_TYPE, Constants.MTF);
+        userQuestion.put(Constants.IDENTIFIER, "q1");
+        userQuestion.put(Constants.EDITOR_STATE, Map.of(Constants.OPTIONS, List.of(userOption)));
+
+        Map<String, Object> result = utilService.validateQumlAssessment(List.of("q1"), List.of(userQuestion),
+                Map.of("q1", question));
+        assertEquals(0, result.get(Constants.CORRECT));
+        assertEquals(1, result.get(Constants.INCORRECT));
+    }
+
     @Test
     void testValidateQumlAssessment_BlankAnswer() {
         List<String> originalQ = List.of("q1");
