@@ -944,6 +944,7 @@ class AssessmentServiceV5ImplTest {
         SBApiResponse response = service.retakeAssessment("assess1", "token", false);
         assertEquals(Constants.FAILED, response.getParams().getStatus());
         assertEquals(Constants.USER_ID_DOESNT_EXIST, response.getParams().getErrmsg());
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getResponseCode());
     }
 
     @Test
@@ -3452,5 +3453,63 @@ class AssessmentServiceV5ImplTest {
 
         verify(producer, times(1)).push(eq("topic"), any());
         verify(karmaProducer, times(2)).pushWithKey(eq("karma-topic"), any(), eq("user-1"));
+    }
+    private SBApiResponse retakeWith(Object maxAttempts, List<Map<String, Object>> attempts) {
+        when(accessTokenValidator.fetchUserIdFromAccessToken(anyString())).thenReturn("user1");
+        Map<String, Object> hierarchy = new HashMap<>();
+        hierarchy.put(Constants.MAX_ASSESSMENT_RETAKE_ATTEMPTS, maxAttempts);
+        when(assessUtilServ.readAssessmentHierarchyFromCache(anyString(), anyBoolean(), anyString()))
+                .thenReturn(hierarchy);
+        when(assessUtilServ.readUserAssessmentAttempts(anyString(), anyString())).thenReturn(attempts);
+        return service.retakeAssessment("assessmentId", "token", false);
+    }
+
+    @Test
+    void testRetakeAssessment_MaxAttemptsStoredAsStringOrLong() {
+        List<Map<String, Object>> oneSubmitted = List.of(Map.of(Constants.SUBMIT_ASSESSMENT_RESPONSE_KEY, "r1"));
+        SBApiResponse fromString = retakeWith("3", oneSubmitted);
+        assertEquals(HttpStatus.OK, fromString.getResponseCode());
+        assertEquals(3, fromString.getResult().get(Constants.TOTAL_RETAKE_ATTEMPTS_ALLOWED));
+        assertEquals(1, fromString.getResult().get(Constants.RETAKE_ATTEMPTS_CONSUMED));
+
+        SBApiResponse fromLong = retakeWith(3L, oneSubmitted);
+        assertEquals(HttpStatus.OK, fromLong.getResponseCode());
+        assertEquals(3, fromLong.getResult().get(Constants.TOTAL_RETAKE_ATTEMPTS_ALLOWED));
+    }
+
+    @Test
+    void testRetakeAssessment_MaxAttemptsNotANumber_DefaultsToZeroWithoutError() {
+        SBApiResponse response = retakeWith("three",
+                List.of(Map.of(Constants.SUBMIT_ASSESSMENT_RESPONSE_KEY, "r1")));
+        assertEquals(HttpStatus.OK, response.getResponseCode());
+        assertEquals(0, response.getResult().get(Constants.TOTAL_RETAKE_ATTEMPTS_ALLOWED));
+        assertEquals(1, response.getResult().get(Constants.RETAKE_ATTEMPTS_CONSUMED));
+    }
+
+    @Test
+    void testRetakeAssessment_AttemptsReadReturnsNull_CountsZero() {
+        SBApiResponse response = retakeWith(3, null);
+        assertEquals(HttpStatus.OK, response.getResponseCode());
+        assertEquals(3, response.getResult().get(Constants.TOTAL_RETAKE_ATTEMPTS_ALLOWED));
+        assertEquals(0, response.getResult().get(Constants.RETAKE_ATTEMPTS_CONSUMED));
+    }
+
+    @Test
+    void testRetakeAssessment_AttemptsReadFailed_EmptyList_CountsZero() {
+        // CassandraOperationImpl logs a failed read and returns an empty list
+        SBApiResponse response = retakeWith(3, Collections.emptyList());
+        assertEquals(HttpStatus.OK, response.getResponseCode());
+        assertEquals(0, response.getResult().get(Constants.RETAKE_ATTEMPTS_CONSUMED));
+    }
+
+    @Test
+    void testRetakeAssessment_EditModeHierarchyUnavailable_ReturnsReadFailed() {
+        when(accessTokenValidator.fetchUserIdFromAccessToken(anyString())).thenReturn("user1");
+        when(assessUtilServ.readAssessmentHierarchyFromCache("assessmentId", true, "token"))
+                .thenReturn(Collections.emptyMap());
+        SBApiResponse response = service.retakeAssessment("assessmentId", "token", true);
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getResponseCode());
+        assertEquals(Constants.ASSESSMENT_HIERARCHY_READ_FAILED, response.getParams().getErrmsg());
+        verify(assessUtilServ, never()).readUserAssessmentAttempts(anyString(), anyString());
     }
 }

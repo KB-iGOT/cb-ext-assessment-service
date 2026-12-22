@@ -3877,4 +3877,22 @@ class AssessmentUtilServiceV2ImplTest {
         verify(contentService).updateContentProgress(eq("token"), any(), eq("user1"), responseCaptor.capture());
         assertNull(responseCaptor.getValue().getResult().get(Constants.IS_INCOMPLETE_ON_FAIL));
     }
+    @Test
+    void testFetchHierarchyFromAssessServc_NoResponse_ReturnsEmptyMap() {
+        AssessmentUtilServiceV2Impl serviceSpy = Mockito.spy(newBareService());
+        Mockito.doReturn(new HashMap<>()).when(serviceSpy).getReadHierarchyApiResponse("qSet123", "token");
+        assertTrue(serviceSpy.fetchHierarchyFromAssessServc("qSet123", "token").isEmpty());
+    }
+
+    @Test
+    void testFetchHierarchyFromAssessServc_OkWithoutQuestionSet_ReturnsEmptyMap() {
+        AssessmentUtilServiceV2Impl serviceSpy = Mockito.spy(newBareService());
+        Mockito.doReturn(Map.of(Constants.RESPONSE_CODE, Constants.OK, Constants.RESULT, Map.of()))
+                .when(serviceSpy).getReadHierarchyApiResponse("qSet123", "token");
+        assertTrue(serviceSpy.fetchHierarchyFromAssessServc("qSet123", "token").isEmpty());
+
+        Mockito.doReturn(Map.of(Constants.RESPONSE_CODE, Constants.OK))
+                .when(serviceSpy).getReadHierarchyApiResponse("qSet123", "token");
+        assertTrue(serviceSpy.fetchHierarchyFromAssessServc("qSet123", "token").isEmpty());
+    }
 }
