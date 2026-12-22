@@ -1046,7 +1046,7 @@ class AssessmentServiceV5ImplTest {
         Map<String, Object> submission2 = Map.of(Constants.SUBMIT_ASSESSMENT_RESPONSE_KEY, "response2");
         Map<String, Object> submission3 = Map.of(Constants.SUBMIT_ASSESSMENT_RESPONSE_KEY, "response3");
 
-        when(assessUtilServ.readUserSubmittedAssessmentRecords(anyString(), anyString()))
+        when(assessUtilServ.readUserAssessmentAttempts(anyString(), anyString()))
                 .thenReturn(List.of(submission1, submission2, submission3));
 
         SBApiResponse response = service.retakeAssessment("assessmentId", "token", false);
@@ -1210,7 +1210,7 @@ class AssessmentServiceV5ImplTest {
 
         when(assessUtilServ.readAssessmentHierarchyFromCache(anyString(), anyBoolean(), anyString()))
                 .thenReturn(hierarchy);
-        when(assessUtilServ.readUserSubmittedAssessmentRecords(anyString(), anyString()))
+        when(assessUtilServ.readUserAssessmentAttempts(anyString(), anyString()))
                 .thenReturn(List.of(submission1, submission2));
 
         SBApiResponse response = service.retakeAssessment("assessmentId", "token", false);
@@ -2712,7 +2712,7 @@ class AssessmentServiceV5ImplTest {
 
         assertEquals(0, response.getResult().get(Constants.TOTAL_RETAKE_ATTEMPTS_ALLOWED));
         assertEquals(-1, response.getResult().get(Constants.RETAKE_ATTEMPTS_CONSUMED));
-        verify(assessUtilServ, never()).readUserSubmittedAssessmentRecords(anyString(), anyString());
+        verify(assessUtilServ, never()).readUserAssessmentAttempts(anyString(), anyString());
     }
 
     @Test
@@ -2724,7 +2724,7 @@ class AssessmentServiceV5ImplTest {
         nullResponse.put(Constants.SUBMIT_ASSESSMENT_RESPONSE_KEY, null);
         List<Map<String, Object>> attempts = List.of(nullResponse, new HashMap<>(),
                 new HashMap<>(Map.of(Constants.SUBMIT_ASSESSMENT_RESPONSE_KEY, "{}")));
-        when(assessUtilServ.readUserSubmittedAssessmentRecords("user1", "assess1")).thenReturn(attempts);
+        when(assessUtilServ.readUserAssessmentAttempts("user1", "assess1")).thenReturn(attempts);
 
         SBApiResponse response = service.retakeAssessment("assess1", "token", false);
 
@@ -2736,7 +2736,7 @@ class AssessmentServiceV5ImplTest {
         when(accessTokenValidator.fetchUserIdFromAccessToken(anyString())).thenReturn("user1");
         Map<String, Object> hierarchy = new HashMap<>(Map.of(Constants.MAX_ASSESSMENT_RETAKE_ATTEMPTS, 3));
         when(assessUtilServ.readAssessmentHierarchyFromCache(anyString(), anyBoolean(), anyString())).thenReturn(hierarchy);
-        when(assessUtilServ.readUserSubmittedAssessmentRecords(anyString(), anyString()))
+        when(assessUtilServ.readUserAssessmentAttempts(anyString(), anyString()))
                 .thenReturn(createMockAttempts(3));
         when(assessUtilServ.hasCoolOffPeriod(hierarchy)).thenReturn(true);
         when(assessUtilServ.calculateCyclicalRetakeAttempts(anyString(), anyString(), anyMap(), anyList()))

@@ -48,6 +48,7 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 	CassandraOperation cassandraOperation;
 
 	private Logger logger = LoggerFactory.getLogger(AssessmentUtilServiceV2Impl.class);
+	private static final List<String> RETAKE_ATTEMPT_COLUMNS = List.of("starttime", "endtime", "status", "submitassessmentresponse");
 
 	RedisCacheMgr redisCacheMgr;
 
@@ -483,6 +484,18 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 				propertyMap, null);
 	}
 
+
+	@Override
+	public List<Map<String, Object>> readUserAssessmentAttempts(String userId, String assessmentId) {
+		Map<String, Object> propertyMap = new HashMap<>();
+		propertyMap.put(Constants.USER_ID, userId);
+		propertyMap.put(Constants.ASSESSMENT_ID_KEY, assessmentId);
+		// assessmentreadresponse (the question paper) and submitassessmentrequest (the answers) are left out:
+		// counting attempts does not use them, and they are most of each row.
+		return cassandraOperation.getRecordsByPropertiesWithoutFiltering(
+				Constants.SUNBIRD_KEY_SPACE_NAME, serverProperties.getAssessmentUserSubmitDataTable(),
+				propertyMap, RETAKE_ATTEMPT_COLUMNS);
+	}
 
 	public Map<String, Object> readQListfromCache(List<String> questionIds, String assessmentIdentifier,boolean editMode,String token) throws IOException {
 		if (serverProperties.qListFromCacheEnabled() && !editMode)

@@ -1981,6 +1981,24 @@ class AssessmentUtilServiceV2ImplTest {
     }
 
     @Test
+    void testReadUserAssessmentAttempts_ReadsOnlyTheColumnsNeededToCount() {
+        List<Map<String, Object>> records = List.of(Map.of(Constants.SUBMIT_ASSESSMENT_RESPONSE_KEY, "r1"));
+        when(serverProperties.getAssessmentUserSubmitDataTable()).thenReturn("user_assessment_data_v2");
+        when(cassandraOperation.getRecordsByPropertiesWithoutFiltering(any(), any(), any(), any()))
+                .thenReturn(records);
+
+        List<Map<String, Object>> result = utilService.readUserAssessmentAttempts("user1", "assess1");
+
+        assertEquals(records, result);
+        ArgumentCaptor<Map<String, Object>> keys = ArgumentCaptor.forClass(Map.class);
+        ArgumentCaptor<List<String>> columns = ArgumentCaptor.forClass(List.class);
+        verify(cassandraOperation).getRecordsByPropertiesWithoutFiltering(
+                eq(Constants.SUNBIRD_KEY_SPACE_NAME), eq("user_assessment_data_v2"), keys.capture(), columns.capture());
+        assertEquals(Map.of(Constants.USER_ID, "user1", Constants.ASSESSMENT_ID_KEY, "assess1"), keys.getValue());
+        assertEquals(List.of("starttime", "endtime", "status", "submitassessmentresponse"), columns.getValue());
+    }
+
+    @Test
     void testGetQumlAnswers_WhenQuestionTypeMissingButOptionsExist() throws Exception {
         String qid = "q1";
         Map<String, Object> question = new HashMap<>();

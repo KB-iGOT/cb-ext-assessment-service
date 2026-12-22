@@ -114,7 +114,7 @@ public class AssessmentServiceV5Impl implements AssessmentServiceV5 {
                         return response;
                     }
                 }
-                List<Map<String, Object>> userAssessmentDataList = assessUtilServ.readUserSubmittedAssessmentRecords(
+                List<Map<String, Object>> userAssessmentDataList = assessUtilServ.readUserAssessmentAttempts(
                         userId, assessmentIdentifier);
                 retakeAttemptsConsumed = assessUtilServ.calculateRetakeAttemptsConsumed(userId, assessmentIdentifier,
                         assessmentAllDetail, retakeAttemptsAllowed, userAssessmentDataList, response,
