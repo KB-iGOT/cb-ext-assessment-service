@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.util.*;
 
 import static com.igot.cb.common.util.ProjectUtil.createDefaultResponse;
+import static com.igot.cb.common.util.ProjectUtil.toAttemptCount;
 import static com.igot.cb.common.util.ProjectUtil.updateErrorDetails;
 import static java.util.stream.Collectors.toList;
 
@@ -89,10 +90,11 @@ public class AssessmentServiceV5Impl implements AssessmentServiceV5 {
         try {
             String userId = accessTokenValidator.fetchUserIdFromAccessToken(token);
             if (StringUtils.isBlank(userId)) {
-                updateErrorDetails(response, Constants.USER_ID_DOESNT_EXIST, HttpStatus.INTERNAL_SERVER_ERROR);
+                updateErrorDetails(response, Constants.USER_ID_DOESNT_EXIST, HttpStatus.UNAUTHORIZED);
                 return response;
             }
 
+            // editMode reads the live draft from the assessment service (Neo4j), never the Redis copy
             Map<String, Object> assessmentAllDetail = assessUtilServ
                     .readAssessmentHierarchyFromCache(assessmentIdentifier,editMode,token);
             if (MapUtils.isEmpty(assessmentAllDetail)) {
@@ -105,8 +107,10 @@ public class AssessmentServiceV5Impl implements AssessmentServiceV5 {
                 retakeAttemptsAllowed = 1;
                 retakeAttemptsConsumed = 0;
             } else {
-                if (assessmentAllDetail.get(Constants.MAX_ASSESSMENT_RETAKE_ATTEMPTS) != null) {
-                    retakeAttemptsAllowed = (int) assessmentAllDetail.get(Constants.MAX_ASSESSMENT_RETAKE_ATTEMPTS);
+                Integer configuredAttempts = toAttemptCount(
+                        assessmentAllDetail.get(Constants.MAX_ASSESSMENT_RETAKE_ATTEMPTS));
+                if (configuredAttempts != null) {
+                    retakeAttemptsAllowed = configuredAttempts;
                     if (retakeAttemptsAllowed == 0) {
                         retakeAttemptsConsumed = -1;
                         response.getResult().put(Constants.TOTAL_RETAKE_ATTEMPTS_ALLOWED, retakeAttemptsAllowed);
@@ -114,8 +118,12 @@ public class AssessmentServiceV5Impl implements AssessmentServiceV5 {
                         return response;
                     }
                 }
-                List<Map<String, Object>> userAssessmentDataList = assessUtilServ.readUserSubmittedAssessmentRecords(
+                List<Map<String, Object>> userAssessmentDataList = assessUtilServ.readUserAssessmentAttempts(
                         userId, assessmentIdentifier);
+                if (userAssessmentDataList == null) {
+                    // A failed read is logged where it happens; with no attempts to count, the default is 0 used
+                    userAssessmentDataList = Collections.emptyList();
+                }
                 retakeAttemptsConsumed = assessUtilServ.calculateRetakeAttemptsConsumed(userId, assessmentIdentifier,
                         assessmentAllDetail, retakeAttemptsAllowed, userAssessmentDataList, response,
                         new AssessmentUtilServiceV2.RetakeValidationOptions(HttpStatus.BAD_REQUEST, false));

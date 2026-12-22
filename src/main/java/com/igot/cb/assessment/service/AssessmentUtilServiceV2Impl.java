@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static com.igot.cb.common.util.ProjectUtil.createDefaultResponse;
+import static com.igot.cb.common.util.ProjectUtil.toAttemptCount;
 import static com.igot.cb.common.util.ProjectUtil.updateErrorDetails;
 
 @Service
@@ -48,6 +49,7 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 	CassandraOperation cassandraOperation;
 
 	private Logger logger = LoggerFactory.getLogger(AssessmentUtilServiceV2Impl.class);
+	private static final List<String> RETAKE_ATTEMPT_COLUMNS = List.of("starttime", "endtime", "status", "submitassessmentresponse");
 
 	RedisCacheMgr redisCacheMgr;
 
@@ -426,12 +428,22 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 
 	public Map<String,Object> fetchHierarchyFromAssessServc(String qSetId,String token){
 			Map<String, Object> readHierarchyApiResponse = getReadHierarchyApiResponse(qSetId, token);
-			if (!readHierarchyApiResponse.isEmpty()
-					&& (ObjectUtils.isEmpty(readHierarchyApiResponse) || !Constants.OK.equalsIgnoreCase((String) readHierarchyApiResponse.get(Constants.RESPONSE_CODE)))) {
+			if (MapUtils.isEmpty(readHierarchyApiResponse)) {
+				logger.error("No response while reading the live hierarchy of {}", qSetId);
+				return Collections.emptyMap();
+			}
+			if (!Constants.OK.equalsIgnoreCase(String.valueOf(readHierarchyApiResponse.get(Constants.RESPONSE_CODE)))) {
 				throw new ApplicationLogicError("Internal Server Error");
 			}
-			return ((Map<String, Object>) ((Map<String, Object>) readHierarchyApiResponse.get(Constants.RESULT)).get(Constants.QUESTION_SET));
+			Object result = readHierarchyApiResponse.get(Constants.RESULT);
+			Object questionSet = result instanceof Map<?, ?> resultMap ? resultMap.get(Constants.QUESTION_SET) : null;
+			if (!(questionSet instanceof Map)) {
+				logger.error("No question set in the live hierarchy response of {}", qSetId);
+				return Collections.emptyMap();
+			}
+			return (Map<String, Object>) questionSet;
 	}
+
 
 	public Map<String, Object> readAssessmentHierarchyFromCache(String assessmentIdentifier,boolean editMode,String token) {
 
@@ -483,6 +495,18 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 				propertyMap, null);
 	}
 
+
+	@Override
+	public List<Map<String, Object>> readUserAssessmentAttempts(String userId, String assessmentId) {
+		Map<String, Object> propertyMap = new HashMap<>();
+		propertyMap.put(Constants.USER_ID, userId);
+		propertyMap.put(Constants.ASSESSMENT_ID_KEY, assessmentId);
+		// assessmentreadresponse (the question paper) and submitassessmentrequest (the answers) are left out:
+		// counting attempts does not use them, and they are most of each row.
+		return cassandraOperation.getRecordsByPropertiesWithoutFiltering(
+				Constants.SUNBIRD_KEY_SPACE_NAME, serverProperties.getAssessmentUserSubmitDataTable(),
+				propertyMap, RETAKE_ATTEMPT_COLUMNS);
+	}
 
 	public Map<String, Object> readQListfromCache(List<String> questionIds, String assessmentIdentifier,boolean editMode,String token) throws IOException {
 		if (serverProperties.qListFromCacheEnabled() && !editMode)
@@ -2003,9 +2027,8 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 				return 0;
 			}
 			int coolOffPeriodDays = (Integer) assessmentAllDetail.get(Constants.COOL_OFF_PERIOD);
-			int retakeAttemptsAllowed = assessmentAllDetail.containsKey(Constants.MAX_ASSESSMENT_RETAKE_ATTEMPTS)
-					? (Integer) assessmentAllDetail.get(Constants.MAX_ASSESSMENT_RETAKE_ATTEMPTS)
-					: 0;
+			Integer configuredAttempts = toAttemptCount(assessmentAllDetail.get(Constants.MAX_ASSESSMENT_RETAKE_ATTEMPTS));
+			int retakeAttemptsAllowed = configuredAttempts != null ? configuredAttempts : 0;
 			List<Map<String, Object>> submittedAttempts = filterSubmittedAttempts(userAssessmentDataList);
 			if (submittedAttempts.isEmpty()) {
 				return 0;

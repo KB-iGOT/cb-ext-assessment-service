@@ -1981,6 +1981,24 @@ class AssessmentUtilServiceV2ImplTest {
     }
 
     @Test
+    void testReadUserAssessmentAttempts_ReadsOnlyTheColumnsNeededToCount() {
+        List<Map<String, Object>> records = List.of(Map.of(Constants.SUBMIT_ASSESSMENT_RESPONSE_KEY, "r1"));
+        when(serverProperties.getAssessmentUserSubmitDataTable()).thenReturn("user_assessment_data_v2");
+        when(cassandraOperation.getRecordsByPropertiesWithoutFiltering(any(), any(), any(), any()))
+                .thenReturn(records);
+
+        List<Map<String, Object>> result = utilService.readUserAssessmentAttempts("user1", "assess1");
+
+        assertEquals(records, result);
+        ArgumentCaptor<Map<String, Object>> keys = ArgumentCaptor.forClass(Map.class);
+        ArgumentCaptor<List<String>> columns = ArgumentCaptor.forClass(List.class);
+        verify(cassandraOperation).getRecordsByPropertiesWithoutFiltering(
+                eq(Constants.SUNBIRD_KEY_SPACE_NAME), eq("user_assessment_data_v2"), keys.capture(), columns.capture());
+        assertEquals(Map.of(Constants.USER_ID, "user1", Constants.ASSESSMENT_ID_KEY, "assess1"), keys.getValue());
+        assertEquals(List.of("starttime", "endtime", "status", "submitassessmentresponse"), columns.getValue());
+    }
+
+    @Test
     void testGetQumlAnswers_WhenQuestionTypeMissingButOptionsExist() throws Exception {
         String qid = "q1";
         Map<String, Object> question = new HashMap<>();
@@ -3858,5 +3876,23 @@ class AssessmentUtilServiceV2ImplTest {
         ArgumentCaptor<SBApiResponse> responseCaptor = ArgumentCaptor.forClass(SBApiResponse.class);
         verify(contentService).updateContentProgress(eq("token"), any(), eq("user1"), responseCaptor.capture());
         assertNull(responseCaptor.getValue().getResult().get(Constants.IS_INCOMPLETE_ON_FAIL));
+    }
+    @Test
+    void testFetchHierarchyFromAssessServc_NoResponse_ReturnsEmptyMap() {
+        AssessmentUtilServiceV2Impl serviceSpy = Mockito.spy(newBareService());
+        Mockito.doReturn(new HashMap<>()).when(serviceSpy).getReadHierarchyApiResponse("qSet123", "token");
+        assertTrue(serviceSpy.fetchHierarchyFromAssessServc("qSet123", "token").isEmpty());
+    }
+
+    @Test
+    void testFetchHierarchyFromAssessServc_OkWithoutQuestionSet_ReturnsEmptyMap() {
+        AssessmentUtilServiceV2Impl serviceSpy = Mockito.spy(newBareService());
+        Mockito.doReturn(Map.of(Constants.RESPONSE_CODE, Constants.OK, Constants.RESULT, Map.of()))
+                .when(serviceSpy).getReadHierarchyApiResponse("qSet123", "token");
+        assertTrue(serviceSpy.fetchHierarchyFromAssessServc("qSet123", "token").isEmpty());
+
+        Mockito.doReturn(Map.of(Constants.RESPONSE_CODE, Constants.OK))
+                .when(serviceSpy).getReadHierarchyApiResponse("qSet123", "token");
+        assertTrue(serviceSpy.fetchHierarchyFromAssessServc("qSet123", "token").isEmpty());
     }
 }
