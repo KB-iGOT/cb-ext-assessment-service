@@ -912,6 +912,22 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 	}
 
 	/**
+	 * True when the marked answers match the answer key. For FTB questions both sides are compared
+	 * trimmed and lower-cased, on sorted copies, so the lists used elsewhere are left untouched.
+	 * Other question types keep the exact comparison.
+	 */
+	private boolean isAnswerMatching(Map<String, Object> question, List<String> answer, List<String> marked) {
+		if (!isFtbQuestion(question)) {
+			return answer.equals(marked);
+		}
+		List<String> normalisedAnswer = normaliseAnswers(answer);
+		List<String> normalisedMarked = normaliseAnswers(marked);
+		sortAnswers(normalisedAnswer);
+		sortAnswers(normalisedMarked);
+		return normalisedAnswer.equals(normalisedMarked);
+	}
+
+	/**
 	 * Calculates the pass percentage based on the given assessment type and updates the resultMap with the result.
 	 *
 	 * @param sectionMarks    Marks obtained in the section
@@ -998,7 +1014,7 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 					sortAnswers(answer);
 					sortAnswers(marked);
 					if (assessmentType.equalsIgnoreCase(Constants.QUESTION_WEIGHTAGE)) {
-						if (answer.equals(marked)) {
+						if (isAnswerMatching(question, answer, marked)) {
 							question.put(Constants.RESULT, Constants.CORRECT);
 							correct++;
 							sectionMarks = handleCorrectAnswer(sectionMarks, questionSetSectionScheme, proficiencyMap);

@@ -82,7 +82,7 @@ public class AssessmentUtilServiceImpl implements AssessmentUtilService {
 		for (Map<String, Object> options : (List<Map<String, Object>>) question.get(OPTIONS)) {
 			if ((boolean) options.get(IS_CORRECT)) {
 				correctOption.add(options.get(OPTION_ID).toString() + "-"
-						+ options.get("text").toString().toLowerCase());
+						+ options.get("text").toString().trim().toLowerCase());
 			}
 		}
 	}
@@ -106,6 +106,22 @@ public class AssessmentUtilServiceImpl implements AssessmentUtilService {
 				String text = includeText ? options.get("text").toString().toLowerCase() + "-" : "";
 				marked.add(options.get(OPTION_ID).toString() + "-" + text
 						+ options.get(RESPONSE).toString().toLowerCase());
+			}
+		}
+	}
+
+	/**
+	 * Fill-in-the-blank responses, recorded as {@code optionId-response}. The response is trimmed, so
+	 * surrounding spaces are ignored and a response of only spaces counts as not answered.
+	 */
+	private void collectFitbResponses(Map<String, Object> question, List<String> marked) {
+		for (Map<String, Object> options : (List<Map<String, Object>>) question.get(OPTIONS)) {
+			if (!options.containsKey(RESPONSE)) {
+				continue;
+			}
+			String response = options.get(RESPONSE).toString().trim();
+			if (!response.isEmpty()) {
+				marked.add(options.get(OPTION_ID).toString() + "-" + response.toLowerCase());
 			}
 		}
 	}
@@ -179,7 +195,7 @@ public class AssessmentUtilServiceImpl implements AssessmentUtilService {
 			collectRespondedOptions(question, true, marked);
 			break;
 		case "fitb":
-			collectRespondedOptions(question, false, marked);
+			collectFitbResponses(question, marked);
 			break;
 		case MCQ_SCA, MCQ_MCA:
 			collectUserSelectedOptions(question, marked);
@@ -226,7 +242,7 @@ public class AssessmentUtilServiceImpl implements AssessmentUtilService {
 		if (questionType.equalsIgnoreCase("mtf")) {
 			collectRespondedOptions(question, true, marked);
 		} else if (questionType.equalsIgnoreCase("fitb")) {
-			collectRespondedOptions(question, false, marked);
+			collectFitbResponses(question, marked);
 		} else if (questionType.equalsIgnoreCase(MCQ_SCA) || questionType.equalsIgnoreCase(MCQ_MCA)) {
 			collectUserSelectedOptions(question, marked);
 		}
