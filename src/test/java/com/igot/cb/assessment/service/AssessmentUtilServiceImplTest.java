@@ -390,6 +390,21 @@ class AssessmentUtilServiceImplTest {
         assertEquals(1, result.get("blank"));
     }
 
+        @Test
+    void testValidateAssessment_FITB_NullResponseIsBlank() {
+        Map<String, Object> option = new HashMap<>();
+        option.put("optionId", "b1");
+        option.put("isCorrect", true);
+        option.put("text", "Delhi");
+        option.put("response", null);
+        Map<String, Object> fitb = question("q1", "fitb", List.of(option));
+
+        Map<String, Object> result = utilService.validateAssessment(List.of(fitb));
+        assertEquals(0, result.get("correct"));
+        assertEquals(0, result.get("incorrect"));
+        assertEquals(1, result.get("blank"));
+    }
+
     @Test
     void testValidateAssessment_FITB_DifferentWordIsIncorrect() {
         Map<String, Object> fitb = question("q1", "fitb", List.of(
