@@ -116,10 +116,11 @@ public class AssessmentUtilServiceImpl implements AssessmentUtilService {
 	 */
 	private void collectFitbResponses(Map<String, Object> question, List<String> marked) {
 		for (Map<String, Object> options : (List<Map<String, Object>>) question.get(OPTIONS)) {
-			if (!options.containsKey(RESPONSE)) {
+			Object responseObj = options.get(RESPONSE);
+			if (responseObj == null) {
 				continue;
 			}
-			String response = options.get(RESPONSE).toString().trim();
+			String response = responseObj.toString().trim();
 			if (!response.isEmpty()) {
 				marked.add(options.get(OPTION_ID).toString() + "-" + response.toLowerCase());
 			}
