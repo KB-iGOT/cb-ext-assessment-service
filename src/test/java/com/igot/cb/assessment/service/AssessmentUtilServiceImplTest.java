@@ -359,6 +359,86 @@ class AssessmentUtilServiceImplTest {
     }
 
     @Test
+    void testValidateAssessment_FITB_SurroundingSpacesAndCaseAreIgnored() {
+        Map<String, Object> fitb = question("q1", "fitb", List.of(
+                option("b1", true, "Delhi", null, "   DELHI  ")));
+
+        Map<String, Object> result = utilService.validateAssessment(List.of(fitb));
+        assertEquals(1, result.get("correct"));
+        assertEquals(0, result.get("incorrect"));
+        assertEquals(0, result.get("blank"));
+    }
+
+    @Test
+    void testValidateAssessment_FITB_SpacesInCorrectAnswerAreIgnored() {
+        Map<String, Object> fitb = question("q1", "fitb", List.of(
+                option("b1", true, "  Delhi ", null, "delhi")));
+
+        Map<String, Object> result = utilService.validateAssessment(List.of(fitb));
+        assertEquals(1, result.get("correct"));
+        assertEquals(0, result.get("incorrect"));
+    }
+
+    @Test
+    void testValidateAssessment_FITB_OnlySpacesIsBlank() {
+        Map<String, Object> fitb = question("q1", "fitb", List.of(
+                option("b1", true, "Delhi", null, "    ")));
+
+        Map<String, Object> result = utilService.validateAssessment(List.of(fitb));
+        assertEquals(0, result.get("correct"));
+        assertEquals(0, result.get("incorrect"));
+        assertEquals(1, result.get("blank"));
+    }
+
+        @Test
+    void testValidateAssessment_FITB_NullResponseIsBlank() {
+        Map<String, Object> option = new HashMap<>();
+        option.put("optionId", "b1");
+        option.put("isCorrect", true);
+        option.put("text", "Delhi");
+        option.put("response", null);
+        Map<String, Object> fitb = question("q1", "fitb", List.of(option));
+
+        Map<String, Object> result = utilService.validateAssessment(List.of(fitb));
+        assertEquals(0, result.get("correct"));
+        assertEquals(0, result.get("incorrect"));
+        assertEquals(1, result.get("blank"));
+    }
+
+    @Test
+    void testValidateAssessment_FITB_DifferentWordIsIncorrect() {
+        Map<String, Object> fitb = question("q1", "fitb", List.of(
+                option("b1", true, "Delhi", null, "Delh")));
+
+        Map<String, Object> result = utilService.validateAssessment(List.of(fitb));
+        assertEquals(0, result.get("correct"));
+        assertEquals(1, result.get("incorrect"));
+    }
+
+    @Test
+    void testValidateAssessment_WithAnswers_FITB_SurroundingSpacesAreIgnored() {
+        Map<String, Object> fitb = question("q1", "FITB", List.of(
+                option("b1", true, "Delhi", null, "  Delhi ")));
+        Map<String, Object> answers = new HashMap<>();
+        answers.put("q1", new ArrayList<>(List.of("b1-delhi")));
+
+        Map<String, Object> result = utilService.validateAssessment(List.of(fitb), answers);
+        assertEquals(1, result.get("correct"));
+        assertEquals(0, result.get("incorrect"));
+    }
+
+    @Test
+    void testValidateAssessment_MTF_ResponseIsNotTrimmed() {
+        Map<String, Object> mtf = question("q1", "mtf", List.of(
+                option("m1", true, "A", "One", " one ")));
+
+        Map<String, Object> result = utilService.validateAssessment(List.of(mtf));
+        assertEquals(0, result.get("correct"));
+        assertEquals(1, result.get("incorrect"));
+    }
+
+
+    @Test
     void testValidateAssessment_WithAnswers_AllTypes() {
         Map<String, Object> noType = question("q1", null, List.of(
                 option("o1", true, null, null, true), option("o2", false, null, null, false)));

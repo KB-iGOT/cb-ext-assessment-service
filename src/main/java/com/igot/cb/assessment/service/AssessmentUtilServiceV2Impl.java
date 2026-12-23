@@ -164,17 +164,35 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 	}
 
 	/**
-	 * Compares the marked options against the answer key. Both lists are sorted in place first,
-	 * exactly as the original inline code did.
+	 * Compares the marked options against the answer key. For FTB questions, both sides are trimmed and lower cased before comparing
+	 * so for example " First " and "first" match a correct answer of "First". Other question
+	 * types are compared exactly as before. Multi-value answers are sorted, so their order does not matter.
 	 */
 	private boolean isAnswerCorrect(Map<String, Object> answers, Map<String, Object> question,
-			List<String> marked) {
+									List<String> marked) {
 		List<String> answer = (List<String>) answers.get(question.get(Constants.IDENTIFIER));
+		List<String> userAnswer = marked;
+		if (isFtbQuestion(question)) {
+			answer = normaliseAnswers(answer);
+			userAnswer = normaliseAnswers(marked);
+		}
 		if (answer.size() > 1)
 			Collections.sort(answer);
-		if (marked.size() > 1)
-			Collections.sort(marked);
-		return answer.equals(marked);
+		if (userAnswer.size() > 1)
+			Collections.sort(userAnswer);
+		return answer.equals(userAnswer);
+	}
+
+	/** True when the submitted question is a fill-in-the-blank (FTB) question. */
+	private boolean isFtbQuestion(Map<String, Object> question) {
+		Object questionType = question.get(Constants.QUESTION_TYPE);
+		return questionType != null && Constants.FTB.equalsIgnoreCase(questionType.toString());
+	}
+
+	/** A copy of {@code values} with each entry trimmed and lower-cased; null entries stay null. */
+	private List<String> normaliseAnswers(List<String> values) {
+		return values.stream().map(value -> value == null ? null : value.trim().toLowerCase(Locale.ROOT))
+				.collect(Collectors.toCollection(ArrayList::new));
 	}
 
 	private Map<String, Object> getQumlAnswers(List<String> questions, Map<String, Object> questionMap) {
@@ -894,6 +912,22 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 	}
 
 	/**
+	 * True when the marked answers match the answer key. For FTB questions both sides are compared
+	 * trimmed and lower-cased, on sorted copies, so the lists used elsewhere are left untouched.
+	 * Other question types keep the exact comparison.
+	 */
+	private boolean isAnswerMatching(Map<String, Object> question, List<String> answer, List<String> marked) {
+		if (!isFtbQuestion(question)) {
+			return answer.equals(marked);
+		}
+		List<String> normalisedAnswer = normaliseAnswers(answer);
+		List<String> normalisedMarked = normaliseAnswers(marked);
+		sortAnswers(normalisedAnswer);
+		sortAnswers(normalisedMarked);
+		return normalisedAnswer.equals(normalisedMarked);
+	}
+
+	/**
 	 * Calculates the pass percentage based on the given assessment type and updates the resultMap with the result.
 	 *
 	 * @param sectionMarks    Marks obtained in the section
@@ -980,7 +1014,7 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 					sortAnswers(answer);
 					sortAnswers(marked);
 					if (assessmentType.equalsIgnoreCase(Constants.QUESTION_WEIGHTAGE)) {
-						if (answer.equals(marked)) {
+						if (isAnswerMatching(question, answer, marked)) {
 							question.put(Constants.RESULT, Constants.CORRECT);
 							correct++;
 							sectionMarks = handleCorrectAnswer(sectionMarks, questionSetSectionScheme, proficiencyMap);
