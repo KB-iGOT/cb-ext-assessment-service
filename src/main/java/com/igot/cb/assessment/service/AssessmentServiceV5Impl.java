@@ -120,10 +120,6 @@ public class AssessmentServiceV5Impl implements AssessmentServiceV5 {
                 }
                 List<Map<String, Object>> userAssessmentDataList = assessUtilServ.readUserAssessmentAttempts(
                         userId, assessmentIdentifier);
-                if (userAssessmentDataList == null) {
-                    // A failed read is logged where it happens; with no attempts to count, the default is 0 used
-                    userAssessmentDataList = Collections.emptyList();
-                }
                 retakeAttemptsConsumed = assessUtilServ.calculateRetakeAttemptsConsumed(userId, assessmentIdentifier,
                         assessmentAllDetail, retakeAttemptsAllowed, userAssessmentDataList, response,
                         new AssessmentUtilServiceV2.RetakeValidationOptions(HttpStatus.BAD_REQUEST, false));

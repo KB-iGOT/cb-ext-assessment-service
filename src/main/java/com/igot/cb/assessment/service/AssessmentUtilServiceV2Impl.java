@@ -503,9 +503,11 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 		propertyMap.put(Constants.ASSESSMENT_ID_KEY, assessmentId);
 		// assessmentreadresponse (the question paper) and submitassessmentrequest (the answers) are left out:
 		// counting attempts does not use them, and they are most of each row.
-		return cassandraOperation.getRecordsByPropertiesWithoutFiltering(
+		List<Map<String, Object>> attempts = cassandraOperation.getRecordsByPropertiesWithoutFiltering(
 				Constants.SUNBIRD_KEY_SPACE_NAME, serverProperties.getAssessmentUserSubmitDataTable(),
 				propertyMap, RETAKE_ATTEMPT_COLUMNS);
+		// A failed read is logged where it happens; with no attempts to count, the caller uses the default 0
+		return attempts != null ? attempts : Collections.emptyList();
 	}
 
 	public Map<String, Object> readQListfromCache(List<String> questionIds, String assessmentIdentifier,boolean editMode,String token) throws IOException {

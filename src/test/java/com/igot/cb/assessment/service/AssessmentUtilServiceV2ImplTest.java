@@ -1981,6 +1981,18 @@ class AssessmentUtilServiceV2ImplTest {
     }
 
     @Test
+    void testReadUserAssessmentAttempts_NullRead_ReturnsEmptyList() {
+        when(serverProperties.getAssessmentUserSubmitDataTable()).thenReturn("user_assessment_data_v2");
+        when(cassandraOperation.getRecordsByPropertiesWithoutFiltering(any(), any(), any(), any()))
+                .thenReturn(null);
+
+        List<Map<String, Object>> result = utilService.readUserAssessmentAttempts("user1", "assess1");
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
     void testReadUserAssessmentAttempts_ReadsOnlyTheColumnsNeededToCount() {
         List<Map<String, Object>> records = List.of(Map.of(Constants.SUBMIT_ASSESSMENT_RESPONSE_KEY, "r1"));
         when(serverProperties.getAssessmentUserSubmitDataTable()).thenReturn("user_assessment_data_v2");

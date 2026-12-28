@@ -3487,14 +3487,6 @@ class AssessmentServiceV5ImplTest {
     }
 
     @Test
-    void testRetakeAssessment_AttemptsReadReturnsNull_CountsZero() {
-        SBApiResponse response = retakeWith(3, null);
-        assertEquals(HttpStatus.OK, response.getResponseCode());
-        assertEquals(3, response.getResult().get(Constants.TOTAL_RETAKE_ATTEMPTS_ALLOWED));
-        assertEquals(0, response.getResult().get(Constants.RETAKE_ATTEMPTS_CONSUMED));
-    }
-
-    @Test
     void testRetakeAssessment_AttemptsReadFailed_EmptyList_CountsZero() {
         // CassandraOperationImpl logs a failed read and returns an empty list
         SBApiResponse response = retakeWith(3, Collections.emptyList());
