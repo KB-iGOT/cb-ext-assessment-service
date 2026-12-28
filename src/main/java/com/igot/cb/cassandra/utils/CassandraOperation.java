@@ -17,6 +17,13 @@ public interface CassandraOperation {
 	List<Map<String, Object>> getRecordsByPropertiesWithoutFiltering(String keyspaceName, String tableName,
 																	 Map<String, Object> propertyMap, List<String> fields);
 
+	/**
+	 * Same read as getRecordsByPropertiesWithoutFiltering, but a failed read throws instead of returning
+	 * an empty list, so a caller can tell "no such row" apart from "the read failed".
+	 */
+	List<Map<String, Object>> getRecordsByPropertiesWithoutFilteringOrThrow(String keyspaceName, String tableName,
+																			Map<String, Object> propertyMap, List<String> fields);
+
 	Map<String, Object> updateRecord(String keyspaceName, String tableName, Map<String, Object> updateAttributes,
 									 Map<String, Object> compositeKey);
 

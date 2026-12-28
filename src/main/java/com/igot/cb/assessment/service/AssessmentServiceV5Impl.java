@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.util.*;
 
 import static com.igot.cb.common.util.ProjectUtil.createDefaultResponse;
+import static com.igot.cb.common.util.ProjectUtil.toAttemptCount;
 import static com.igot.cb.common.util.ProjectUtil.updateErrorDetails;
 import static java.util.stream.Collectors.toList;
 
@@ -89,15 +90,15 @@ public class AssessmentServiceV5Impl implements AssessmentServiceV5 {
         try {
             String userId = accessTokenValidator.fetchUserIdFromAccessToken(token);
             if (StringUtils.isBlank(userId)) {
-                updateErrorDetails(response, Constants.USER_ID_DOESNT_EXIST, HttpStatus.INTERNAL_SERVER_ERROR);
+                updateErrorDetails(response, Constants.USER_ID_DOESNT_EXIST, HttpStatus.UNAUTHORIZED);
                 return response;
             }
 
+            // editMode reads the live draft from the assessment service (Neo4j), never the Redis copy
             Map<String, Object> assessmentAllDetail = assessUtilServ
                     .readAssessmentHierarchyFromCache(assessmentIdentifier,editMode,token);
             if (MapUtils.isEmpty(assessmentAllDetail)) {
-                updateErrorDetails(response, Constants.ASSESSMENT_HIERARCHY_READ_FAILED,
-                        HttpStatus.INTERNAL_SERVER_ERROR);
+                updateHierarchyMissingError(response, assessmentIdentifier, editMode);
                 return response;
             }
             Object contextCategory = assessmentAllDetail.get(Constants.CONTEXT_CATEGORY_TAG);
@@ -105,8 +106,10 @@ public class AssessmentServiceV5Impl implements AssessmentServiceV5 {
                 retakeAttemptsAllowed = 1;
                 retakeAttemptsConsumed = 0;
             } else {
-                if (assessmentAllDetail.get(Constants.MAX_ASSESSMENT_RETAKE_ATTEMPTS) != null) {
-                    retakeAttemptsAllowed = (int) assessmentAllDetail.get(Constants.MAX_ASSESSMENT_RETAKE_ATTEMPTS);
+                Integer configuredAttempts = toAttemptCount(
+                        assessmentAllDetail.get(Constants.MAX_ASSESSMENT_RETAKE_ATTEMPTS));
+                if (configuredAttempts != null) {
+                    retakeAttemptsAllowed = configuredAttempts;
                     if (retakeAttemptsAllowed == 0) {
                         retakeAttemptsConsumed = -1;
                         response.getResult().put(Constants.TOTAL_RETAKE_ATTEMPTS_ALLOWED, retakeAttemptsAllowed);
@@ -114,7 +117,7 @@ public class AssessmentServiceV5Impl implements AssessmentServiceV5 {
                         return response;
                     }
                 }
-                List<Map<String, Object>> userAssessmentDataList = assessUtilServ.readUserSubmittedAssessmentRecords(
+                List<Map<String, Object>> userAssessmentDataList = assessUtilServ.readUserAssessmentAttempts(
                         userId, assessmentIdentifier);
                 retakeAttemptsConsumed = assessUtilServ.calculateRetakeAttemptsConsumed(userId, assessmentIdentifier,
                         assessmentAllDetail, retakeAttemptsAllowed, userAssessmentDataList, response,
@@ -135,6 +138,19 @@ public class AssessmentServiceV5Impl implements AssessmentServiceV5 {
         }
         logger.info("AssessmentServicev5Impl::retakeAssessment... Completed");
         return response;
+    }
+
+    /**
+     * The retake check found no hierarchy. An id with no published hierarchy row is the caller's mistake (404);
+     * a row that exists but could not be read, or an edit-mode read, stays a 500. A failed existence read throws,
+     * and the caller's catch turns it into a 500.
+     */
+    private void updateHierarchyMissingError(SBApiResponse response, String assessmentIdentifier, Boolean editMode) {
+        if (!Boolean.TRUE.equals(editMode) && !assessUtilServ.assessmentHierarchyExists(assessmentIdentifier)) {
+            updateErrorDetails(response, Constants.ASSESSMENT_ID_INVALID, HttpStatus.NOT_FOUND);
+        } else {
+            updateErrorDetails(response, Constants.ASSESSMENT_HIERARCHY_READ_FAILED, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
     }
 
     @Override

@@ -48,6 +48,38 @@ class CassandraOperationImplTest {
     }
 
     @Test
+    void testGetRecordsByPropertiesWithoutFilteringOrThrow_FailedReadThrows() {
+        when(connectionManager.getSession("ks")).thenReturn(session);
+        when(session.execute(any(Statement.class))).thenThrow(new IllegalStateException("no host available"));
+        Map<String, Object> keys = Map.of("identifier", "do_1");
+        List<String> columns = List.of("identifier");
+        assertThrows(IllegalStateException.class,
+                () -> cassandraOperation.getRecordsByPropertiesWithoutFilteringOrThrow("ks", "tbl", keys, columns));
+    }
+
+    @Test
+    void testGetRecordsByPropertiesWithoutFiltering_FailedReadStillReturnsEmptyList() {
+        when(connectionManager.getSession("ks")).thenReturn(session);
+        when(session.execute(any(Statement.class))).thenThrow(new IllegalStateException("no host available"));
+        List<Map<String, Object>> result = cassandraOperation.getRecordsByPropertiesWithoutFiltering(
+                "ks", "tbl", Map.of("identifier", "do_1"), List.of("identifier"));
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void testGetRecordsByPropertiesWithoutFilteringOrThrow_ReturnsRows() {
+        ResultSet resultSet = mock(ResultSet.class);
+        when(connectionManager.getSession("ks")).thenReturn(session);
+        when(session.execute(any(Statement.class))).thenReturn(resultSet);
+        try (MockedStatic<CassandraUtil> util = mockStatic(CassandraUtil.class)) {
+            util.when(() -> CassandraUtil.createResponse(resultSet)).thenReturn(List.of(Map.of("identifier", "do_1")));
+            List<Map<String, Object>> result = cassandraOperation.getRecordsByPropertiesWithoutFilteringOrThrow(
+                    "ks", "tbl", Map.of("identifier", "do_1"), List.of("identifier"));
+            assertEquals(1, result.size());
+        }
+    }
+
+    @Test
     void testGetCountByProperties() {
         String keyspace = "ks";
         String table = "tbl";
