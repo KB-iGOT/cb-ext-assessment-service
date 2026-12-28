@@ -29,6 +29,12 @@ public interface AssessmentUtilServiceV2 {
 
 	public List<Map<String, Object>> readUserSubmittedAssessmentRecords(String userId, String assessmentId);
 
+	/**
+	 * Reads the user's attempts of an assessment with only the columns needed to count them
+	 * (start time, end time, status, submit response), without the question paper and the answers.
+	 */
+	public List<Map<String, Object>> readUserAssessmentAttempts(String userId, String assessmentId);
+
 	public Map<String, Object> readQListfromCache(List<String> questionIds, String assessmentIdentifier,boolean editMode,String token) throws IOException;
 
 	public Map<String,Object> fetchHierarchyFromAssessServc(String qSetId,String token);
