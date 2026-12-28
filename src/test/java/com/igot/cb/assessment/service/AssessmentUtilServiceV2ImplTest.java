@@ -1993,6 +1993,32 @@ class AssessmentUtilServiceV2ImplTest {
     }
 
     @Test
+    void testAssessmentHierarchyExists_ReadsOnlyTheIdColumn() {
+        when(serverProperties.getAssessmentHierarchyNameSpace()).thenReturn("dev_hierarchy_store");
+        when(serverProperties.getAssessmentHierarchyTable()).thenReturn("questionset_hierarchy");
+        when(cassandraOperation.getRecordsByPropertiesWithoutFilteringOrThrow(any(), any(), any(), any()))
+                .thenReturn(List.of(Map.of(Constants.IDENTIFIER, "do_1")));
+
+        assertTrue(utilService.assessmentHierarchyExists("do_1"));
+        verify(cassandraOperation).getRecordsByPropertiesWithoutFilteringOrThrow("dev_hierarchy_store",
+                "questionset_hierarchy", Map.of(Constants.IDENTIFIER, "do_1"), List.of(Constants.IDENTIFIER));
+    }
+
+    @Test
+    void testAssessmentHierarchyExists_NoRow() {
+        when(cassandraOperation.getRecordsByPropertiesWithoutFilteringOrThrow(any(), any(), any(), any()))
+                .thenReturn(Collections.emptyList());
+        assertFalse(utilService.assessmentHierarchyExists("do_unknown"));
+    }
+
+    @Test
+    void testAssessmentHierarchyExists_FailedReadThrows() {
+        when(cassandraOperation.getRecordsByPropertiesWithoutFilteringOrThrow(any(), any(), any(), any()))
+                .thenThrow(new RuntimeException("Cassandra timed out"));
+        assertThrows(RuntimeException.class, () -> utilService.assessmentHierarchyExists("do_1"));
+    }
+
+    @Test
     void testReadUserAssessmentAttempts_ReadsOnlyTheColumnsNeededToCount() {
         List<Map<String, Object>> records = List.of(Map.of(Constants.SUBMIT_ASSESSMENT_RESPONSE_KEY, "r1"));
         when(serverProperties.getAssessmentUserSubmitDataTable()).thenReturn("user_assessment_data_v2");

@@ -486,6 +486,17 @@ public class AssessmentUtilServiceV2Impl implements AssessmentUtilServiceV2 {
 		return MapUtils.EMPTY_SORTED_MAP;
 	}
 
+	@Override
+	public boolean assessmentHierarchyExists(String assessmentIdentifier) {
+		Map<String, Object> propertyMap = new HashMap<>();
+		propertyMap.put(Constants.IDENTIFIER, assessmentIdentifier);
+		List<Map<String, Object>> rows = cassandraOperation.getRecordsByPropertiesWithoutFilteringOrThrow(
+				serverProperties.getAssessmentHierarchyNameSpace(),
+				serverProperties.getAssessmentHierarchyTable(), propertyMap,
+				Collections.singletonList(Constants.IDENTIFIER));
+		return !CollectionUtils.isEmpty(rows);
+	}
+
 	public List<Map<String, Object>> readUserSubmittedAssessmentRecords(String userId, String assessmentId) {
 		Map<String, Object> propertyMap = new HashMap<>();
 		propertyMap.put(Constants.USER_ID, userId);

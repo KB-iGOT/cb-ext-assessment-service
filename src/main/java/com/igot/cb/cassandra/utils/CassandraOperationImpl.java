@@ -132,20 +132,21 @@ public class CassandraOperationImpl implements CassandraOperation {
 	@Override
 	public List<Map<String, Object>> getRecordsByPropertiesWithoutFiltering(String keyspaceName, String tableName, Map<String, Object> propertyMap, List<String> fields) {
 		List<Map<String, Object>> response = new ArrayList<>();
-		CqlSession session = null;
 		try {
-			session = connectionManager.getSession(keyspaceName);
-			Select selectQuery = null;
-			selectQuery = processQueryWithoutFiltering(keyspaceName, tableName, propertyMap, fields);
-
-			String queryString = selectQuery.toString();
-			SimpleStatement statement = SimpleStatement.newInstance(queryString);
-			ResultSet results = session.execute(statement);
-			response = CassandraUtil.createResponse(results);
+			response = getRecordsByPropertiesWithoutFilteringOrThrow(keyspaceName, tableName, propertyMap, fields);
 		} catch (Exception e) {
 			logger.error("Error fetching records from {}: {}", tableName, e.getMessage());
 		}
 		return response;
+	}
+
+	@Override
+	public List<Map<String, Object>> getRecordsByPropertiesWithoutFilteringOrThrow(String keyspaceName, String tableName, Map<String, Object> propertyMap, List<String> fields) {
+		CqlSession session = connectionManager.getSession(keyspaceName);
+		Select selectQuery = processQueryWithoutFiltering(keyspaceName, tableName, propertyMap, fields);
+		SimpleStatement statement = SimpleStatement.newInstance(selectQuery.toString());
+		ResultSet results = session.execute(statement);
+		return CassandraUtil.createResponse(results);
 	}
 
 	public Map<String, Object> getRecordsByPropertiesWithPagination() {

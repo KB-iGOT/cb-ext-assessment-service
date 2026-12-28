@@ -952,9 +952,46 @@ class AssessmentServiceV5ImplTest {
         when(accessTokenValidator.fetchUserIdFromAccessToken(anyString())).thenReturn("user1");
         when(assessUtilServ.readAssessmentHierarchyFromCache(anyString(), anyBoolean(), anyString()))
                 .thenReturn(Collections.emptyMap());
+        when(assessUtilServ.assessmentHierarchyExists(anyString())).thenReturn(true);
         SBApiResponse response = service.retakeAssessment("assess1", "token", false);
         assertEquals(Constants.FAILED, response.getParams().getStatus());
         assertEquals(Constants.ASSESSMENT_HIERARCHY_READ_FAILED, response.getParams().getErrmsg());
+    }
+
+    @Test
+    void testRetakeAssessment_UnknownAssessmentId_Returns404() {
+        when(accessTokenValidator.fetchUserIdFromAccessToken(anyString())).thenReturn("user1");
+        when(assessUtilServ.readAssessmentHierarchyFromCache(anyString(), anyBoolean(), anyString()))
+                .thenReturn(Collections.emptyMap());
+        when(assessUtilServ.assessmentHierarchyExists("do_unknown")).thenReturn(false);
+        SBApiResponse response = service.retakeAssessment("do_unknown", "token", false);
+        assertEquals(HttpStatus.NOT_FOUND, response.getResponseCode());
+        assertEquals(Constants.FAILED, response.getParams().getStatus());
+        assertEquals(Constants.ASSESSMENT_ID_INVALID, response.getParams().getErrmsg());
+        verify(assessUtilServ, never()).readUserAssessmentAttempts(anyString(), anyString());
+    }
+
+    @Test
+    void testRetakeAssessment_ExistenceReadFails_Stays500() {
+        when(accessTokenValidator.fetchUserIdFromAccessToken(anyString())).thenReturn("user1");
+        when(assessUtilServ.readAssessmentHierarchyFromCache(anyString(), anyBoolean(), anyString()))
+                .thenReturn(Collections.emptyMap());
+        when(assessUtilServ.assessmentHierarchyExists(anyString()))
+                .thenThrow(new RuntimeException("Cassandra timed out"));
+        SBApiResponse response = service.retakeAssessment("assess1", "token", false);
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getResponseCode());
+        assertTrue(response.getParams().getErrmsg().contains("Error while calculating retake assessment"));
+    }
+
+    @Test
+    void testRetakeAssessment_EditModeEmptyHierarchy_Stays500WithoutExistenceRead() {
+        when(accessTokenValidator.fetchUserIdFromAccessToken(anyString())).thenReturn("user1");
+        when(assessUtilServ.readAssessmentHierarchyFromCache(anyString(), anyBoolean(), anyString()))
+                .thenReturn(Collections.emptyMap());
+        SBApiResponse response = service.retakeAssessment("assess1", "token", true);
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getResponseCode());
+        assertEquals(Constants.ASSESSMENT_HIERARCHY_READ_FAILED, response.getParams().getErrmsg());
+        verify(assessUtilServ, never()).assessmentHierarchyExists(anyString());
     }
 
     @Test
@@ -1070,6 +1107,7 @@ class AssessmentServiceV5ImplTest {
         when(accessTokenValidator.fetchUserIdFromAccessToken(anyString())).thenReturn("user");
         when(assessUtilServ.readAssessmentHierarchyFromCache(anyString(), anyBoolean(), anyString()))
                 .thenReturn(Collections.emptyMap());
+        when(assessUtilServ.assessmentHierarchyExists(anyString())).thenReturn(true);
         SBApiResponse response = service.retakeAssessment("id", "token", false);
         assertEquals(Constants.FAILED, response.getParams().getStatus());
         assertEquals(Constants.ASSESSMENT_HIERARCHY_READ_FAILED, response.getParams().getErrmsg());

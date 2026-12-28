@@ -27,6 +27,12 @@ public interface AssessmentUtilServiceV2 {
 
 	public Map<String, Object> readAssessmentHierarchyFromCache(String assessmentIdentifier,boolean editMode,String token);
 
+	/**
+	 * True when the published hierarchy table has a row for this assessment. A failed read throws,
+	 * so "no such assessment" is never confused with "Cassandra could not be read".
+	 */
+	public boolean assessmentHierarchyExists(String assessmentIdentifier);
+
 	public List<Map<String, Object>> readUserSubmittedAssessmentRecords(String userId, String assessmentId);
 
 	/**
